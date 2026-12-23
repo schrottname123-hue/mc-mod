@@ -21,10 +21,14 @@ public class ComboMod implements ClientModInitializer {
     private static final int WINDCHARGE = 3;
 
     public static boolean an = true;
+    public static boolean stunSlam = true;
     public static boolean windchargeWechsel = true;
     public static boolean zurueckWechseln = false;
+    public static int verzoegerung = 2;
 
     private Entity ziel;
+    private int phase = 0;
+    private int warten = 0;
     private KeyMapping menuTaste;
 
     @Override
@@ -44,7 +48,7 @@ public class ComboMod implements ClientModInitializer {
                 return false;
             }
 
-            if (slot == WAFFE
+            if (slot == WAFFE && stunSlam
                     && client.hitResult instanceof EntityHitResult hit
                     && hit.getEntity() instanceof LivingEntity target) {
                 int axt = suche(player.getInventory()::getItem, s -> s.is(ItemTags.AXES));
@@ -52,9 +56,9 @@ public class ComboMod implements ClientModInitializer {
                 if (axt < 0 || mace < 0) return false;
 
                 player.getInventory().setSelectedSlot(axt);
-                client.gameMode.attack(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
                 ziel = target;
+                phase = 1;
+                warten = verzoegerung;
                 return true;
             }
             return false;
@@ -66,19 +70,41 @@ public class ComboMod implements ClientModInitializer {
             }
             if (ziel == null) return;
             var player = client.player;
-            if (player != null && ziel.isAlive()) {
-                int mace = suche(player.getInventory()::getItem, s -> s.is(Items.MACE));
-                if (mace >= 0) {
-                    player.getInventory().setSelectedSlot(mace);
-                    client.gameMode.attack(player, ziel);
-                    player.swing(InteractionHand.MAIN_HAND);
-                    if (zurueckWechseln) {
-                        player.getInventory().setSelectedSlot(WAFFE);
-                    }
-                }
+            if (player == null || !ziel.isAlive() || client.gameMode == null) {
+                ende();
+                return;
             }
-            ziel = null;
+            if (--warten > 0) return;
+
+            if (phase == 1) {
+                client.gameMode.attack(player, ziel);
+                player.swing(InteractionHand.MAIN_HAND);
+                phase = 2;
+                warten = verzoegerung;
+            } else if (phase == 2) {
+                int mace = suche(player.getInventory()::getItem, s -> s.is(Items.MACE));
+                if (mace < 0) {
+                    ende();
+                    return;
+                }
+                player.getInventory().setSelectedSlot(mace);
+                phase = 3;
+                warten = verzoegerung;
+            } else if (phase == 3) {
+                client.gameMode.attack(player, ziel);
+                player.swing(InteractionHand.MAIN_HAND);
+                if (zurueckWechseln) {
+                    player.getInventory().setSelectedSlot(WAFFE);
+                }
+                ende();
+            }
         });
+    }
+
+    private void ende() {
+        ziel = null;
+        phase = 0;
+        warten = 0;
     }
 
     private static int suche(java.util.function.IntFunction<ItemStack> inv, Predicate<ItemStack> passt) {
@@ -86,4 +112,5 @@ public class ComboMod implements ClientModInitializer {
             if (passt.test(inv.apply(i))) return i;
         }
         return -1;
-    }}
+    }
+}
