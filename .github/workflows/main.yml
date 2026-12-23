@@ -12,8 +12,11 @@ jobs:
       - name: Projekt finden und bauen
         run: |
           for z in *1.21.11*.zip; do [ -f "$z" ] && unzip -o "$z" -d entpackt; done
-          f=$(find . -name build.gradle | head -n 1)
+          f=$(find entpackt -name build.gradle | head -n 1)
           if [ -z "$f" ]; then echo "build.gradle fehlt"; ls -R; exit 1; fi
-          cd "$(dirname "$f")" && gradle build
+          d=$(dirname "$f")
+          cp menu/*.java "$d/src/main/java/de/combo/"
+          cd "$d" && gradle build
       - uses: actions/upload-artifact@v4
         with: { name: combomod, path: '**/build/libs/*.jar' }
+        
