@@ -86,4 +86,4 @@ public class ComboMod implements ClientModInitializer {
             if (passt.test(inv.apply(i))) return i;
         }
         return -1;
-    }
+    }}
